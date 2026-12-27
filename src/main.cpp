@@ -399,6 +399,9 @@ struct PluginInfo {
     bool explicitTier = false;
     double emaMs = 0.0;
     double loadMs = -1.0;
+    uint64_t fileSize = 0;
+    size_t importCount = 0;
+    int keywordClass = 3;
     std::vector<std::wstring> deps; // stems that must load before this one
     std::string reason;
 };
@@ -553,6 +556,8 @@ void buildPlan() {
             if (!stemFromPath(full, p.stem, p.file)) continue;
             if (p.stem == L"sksedictator") continue; // ourselves
             p.path = full;
+            p.fileSize = ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
+            p.keywordClass = classifyByKeyword(p.stem);
             p.findW = fd;
             // Convert W->A for FindFirstFileA consumers (ASCII-safe filenames).
             memset(&p.findA, 0, sizeof(p.findA));
@@ -600,6 +605,7 @@ void buildPlan() {
         std::vector<uint8_t> bytes;
         if (!readFileBytes(kept[i].path, bytes, 64u * 1024u * 1024u)) continue;
         auto imports = peImportModuleNames(bytes);
+        kept[i].importCount = imports.size();
         for (auto& mod : imports) {
             std::wstring depStem = toLowerW(mod);
             if (endsWithCI(depStem, L".dll")) depStem = depStem.substr(0, depStem.size() - 4);
@@ -717,6 +723,27 @@ void finalizeTelemetry() {
     }
     json += "  ]\n}\n";
     if (anyMeasured) writeTextFile(g_dataDir + L"\\telemetry.json", json);
+
+    // Feature vector for the AI tuner (size, PE imports, dependency degree, keyword class, cost).
+    std::string feat = "{\n  \"count\": " + std::to_string(g_plan.size()) + ",\n  \"plugins\": [\n";
+    for (size_t i = 0; i < g_plan.size(); ++i) {
+        const auto& p = g_plan[i];
+        double cost = (p.loadMs >= 0) ? p.loadMs : p.emaMs;
+        auto it = ema.find(p.stem);
+        double e = (it == ema.end()) ? cost : it->second;
+        feat += "    {\"order\": " + std::to_string(i) + ", \"name\": \"" +
+                jsonEscape(wideToUtf8(p.file)) + "\", \"tier\": " + std::to_string(p.tier) +
+                ", \"size_bytes\": " + std::to_string(p.fileSize) +
+                ", \"import_count\": " + std::to_string(p.importCount) +
+                ", \"plugin_deps\": " + std::to_string(p.deps.size()) +
+                ", \"keyword_class\": " + std::to_string(p.keywordClass) +
+                ", \"ema_ms\": " + std::to_string(e) +
+                ", \"load_ms\": " + std::to_string(p.loadMs) +
+                ", \"reason\": \"" + jsonEscape(p.reason) + "\"}" +
+                std::string(i + 1 < g_plan.size() ? ",\n" : "\n");
+    }
+    feat += "  ]\n}\n";
+    writeTextFile(g_dataDir + L"\\features.json", feat);
 
     // Top-10 slowest for quick diagnosis.
     std::vector<const PluginInfo*> ranked;
