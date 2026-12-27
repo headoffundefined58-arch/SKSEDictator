@@ -862,6 +862,7 @@ bool isVirtHandle(HANDLE h) {
 
 HANDLE WINAPI hookFindFirstFileA(LPCSTR pattern, LPWIN32_FIND_DATAA out) {
     if (g_cfg.enabled && isPluginSearchPatternA(pattern)) {
+        logLine(L"FindFirstFileA intercepted: " + utf8ToWide(pattern ? std::string(pattern) : std::string()));
         buildPlan();
         std::vector<WIN32_FIND_DATAA> ea;
         for (auto& p : g_plan) ea.push_back(p.findA);
@@ -874,6 +875,7 @@ HANDLE WINAPI hookFindFirstFileExW(LPCWSTR pattern, FINDEX_INFO_LEVELS level, LP
                                    FINDEX_SEARCH_OPS op, LPVOID filter, DWORD extra) {
     if (g_cfg.enabled && level == FindExInfoStandard && op == FindExSearchNameMatch &&
         isPluginSearchPatternW(pattern)) {
+        logLine(L"FindFirstFileExW intercepted: " + (pattern ? std::wstring(pattern) : L""));
         buildPlan();
         std::vector<WIN32_FIND_DATAW> ew;
         for (auto& p : g_plan) ew.push_back(p.findW);
@@ -977,6 +979,9 @@ void patchModuleIAT(HMODULE mod, const ModuleBytes& bytes,
                                     DWORD tmp = 0;
                                     VirtualProtect(slot, sizeof(void*), old, &tmp);
                                     FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
+                                    logLine(L"  IAT patched: " + utf8ToWide(hk.name));
+                                } else {
+                                    logLine(L"  IAT VirtualProtect FAILED: " + utf8ToWide(hk.name));
                                 }
                             }
                         }
@@ -1033,6 +1038,27 @@ void installHooks() {
 }
 
 } // namespace
+
+// Minimal SKSE exports: our DLL is already loaded by the d3dx9_42 preloader.
+// SKSE's plugin checker assumes a valid export directory on every DLL in
+// Data\SKSE\Plugins; returning false makes SKSE skip us cleanly.
+extern "C" {
+
+struct DictatorPluginInfoStub {
+    uint32_t infoVersion;
+    const char* name;
+    uint32_t version;
+};
+
+__declspec(dllexport) bool SKSEPlugin_Query(const DictatorPluginInfoStub*, DictatorPluginInfoStub*) {
+    return false;
+}
+
+__declspec(dllexport) bool SKSEPlugin_Load(const DictatorPluginInfoStub*) {
+    return false;
+}
+
+} // extern "C"
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
