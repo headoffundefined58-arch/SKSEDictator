@@ -5,6 +5,7 @@
 // No CommonLibSSE-NG / Address Library dependency; Win32-only, static CRT.
 
 #include <windows.h>
+#include <tlhelp32.h>
 
 #include <algorithm>
 #include <atomic>
@@ -589,7 +590,7 @@ void buildPlan() {
     }
 
     // 2. Static PE import graph: if A.dll imports B.dll, B must load before A.
-    std::vector<std::unordered_set<std::wstring>> edges(kept.size());
+    std::vector<std::unordered_set<size_t>> edges(kept.size());
     std::vector<size_t> indegree(kept.size(), 0);
     auto addEdge = [&](size_t dep, size_t importer) {
         if (dep == importer) return;
