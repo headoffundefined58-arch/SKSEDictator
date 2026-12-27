@@ -27,7 +27,8 @@ jobs:
           if (-not (Test-Path $dll)) { throw "missing $dll" }
           $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $dll))
           $text = [System.Text.Encoding]::ASCII.GetString($bytes)
-          if ($text -notmatch "SKSE dictator attached") { throw "main logic missing" }
+          $wide = [System.Text.Encoding]::Unicode.GetString($bytes)
+          if ($wide -notmatch "SKSE dictator attached") { throw "main logic missing" }
           if ($text -match "spdlog\.dll|fmt\.dll|CommonLibSSE") { throw "unexpected dependency" }
           Write-Host "Verified SKSEDictator.dll size=$($bytes.Length)"
 
