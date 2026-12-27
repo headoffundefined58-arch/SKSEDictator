@@ -1,0 +1,39 @@
+name: Build SKSEDictator
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (x64)
+        run: cmake -S . -B build -A x64
+
+      - name: Build Release
+        run: cmake --build build --config Release --parallel
+
+      - name: Verify DLL
+        shell: pwsh
+        run: |
+          $dll = "build/bin/Release/SKSEDictator.dll"
+          if (-not (Test-Path $dll)) { throw "missing $dll" }
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $dll))
+          $text = [System.Text.Encoding]::ASCII.GetString($bytes)
+          if ($text -notmatch "SKSE dictator attached") { throw "main logic missing" }
+          if ($text -match "spdlog\.dll|fmt\.dll|CommonLibSSE") { throw "unexpected dependency" }
+          Write-Host "Verified SKSEDictator.dll size=$($bytes.Length)"
+
+      - name: Publish to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: dictator-latest
+          name: SKSEDictator CI
+          files: build/bin/Release/SKSEDictator.dll
