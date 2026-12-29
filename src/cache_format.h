@@ -56,6 +56,6 @@ inline uint64_t fnv1a64(const void* data, size_t len) {
     }
     return h;
 }
-inline uint64_t fnv1a64(const char* s) { return fnv1a64(s, std::char_traits<char>::length(s)); }
+inline uint64_t fnv1a64(const char* s) { return fnv1a64(s, ::strlen(s)); }
 
 } // namespace SDCache
