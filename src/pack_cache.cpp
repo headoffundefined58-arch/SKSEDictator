@@ -74,14 +74,22 @@ struct ChildRec {
 };
 
 int wmain(int argc, wchar_t** argv) {
-    if (argc < 5) {
-        std::cerr << "Usage: SKSEDictatorPack.exe <MO2_root> <profile> <game_data_dir> <output_cache_path>\n";
-        return 1;
+    fs::path mo2, profileDir, gameData, outPath;
+    if (argc >= 5) {
+        mo2 = argv[1];
+        profileDir = mo2 / argv[2];
+        gameData = argv[3];
+        outPath = argv[4];
+    } else {
+        // Auto mode: derive all Unicode paths from our own executable location (no argv encoding issues).
+        wchar_t exe[MAX_PATH * 4]{};
+        GetModuleFileNameW(nullptr, exe, (DWORD)(std::size(exe) - 1));
+        fs::path exeDir = fs::path(exe).parent_path();
+        mo2 = exeDir.parent_path();
+        profileDir = mo2 / "Profiles" / "Icarus";
+        gameData = mo2.parent_path() / "Skyrim Special Edition" / "Data";
+        outPath = exeDir / "SKSEDictator_AnimHash.bin";
     }
-    fs::path mo2 = argv[1];
-    fs::path profileDir = mo2 / argv[2];
-    fs::path gameData = argv[3];
-    fs::path outPath = argv[4];
     fs::path modsDir = mo2 / "AE-mods";
     fs::path modlist = profileDir / "modlist.txt";
 
