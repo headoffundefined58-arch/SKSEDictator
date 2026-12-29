@@ -107,6 +107,7 @@ int wmain(int argc, wchar_t** argv) {
         lines.push_back(line);
     }
 
+    std::cerr << "STEP reading lines=" << lines.size() << " modsDir=" << wideToUtf8(modsDir.wstring()) << "\n";
     // Source dirs from lowest to highest priority.
     std::vector<fs::path> sources;
     sources.push_back(gameData);
