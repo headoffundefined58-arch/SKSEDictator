@@ -156,17 +156,18 @@ int wmain(int argc, wchar_t** argv) {
             std::string rel = toLowerUtf8(wideToUtf8(
                 fullW.size() > baseW.size() ? fullW.substr(baseW.size() + 1) : std::wstring()));
             std::string key = "meshes\\" + rel;
-            std::string parent = rel;
-            size_t slash = parent.rfind('\\');
+            std::string parentRel = rel;
+            size_t slash = parentRel.rfind('\\');
+            std::string parentKey = (slash == std::string::npos) ? "" : ("meshes\\" + parentRel.substr(0, slash));
             std::string nameUtf8 = wideToUtf8(it->path().filename().wstring());
             if (it->is_directory(ec)) {
                 dirKeys.insert(key);
-                dirChildren[parent][toLowerUtf8(nameUtf8)] = { nameUtf8, true };
+                dirChildren[parentKey][toLowerUtf8(nameUtf8)] = { nameUtf8, true };
             } else if (it->is_regular_file(ec)) {
                 if (isUnderOar(key)) {
                     winnerFiles[key] = it->path();
                     winnerMtime[key] = (uint64_t)fs::last_write_time(it->path(), ec).time_since_epoch().count();
-                    dirChildren[parent][toLowerUtf8(nameUtf8)] = { nameUtf8, false };
+                    dirChildren[parentKey][toLowerUtf8(nameUtf8)] = { nameUtf8, false };
                 }
             }
         }
