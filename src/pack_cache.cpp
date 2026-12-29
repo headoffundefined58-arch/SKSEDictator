@@ -73,7 +73,7 @@ struct ChildRec {
     bool isDir;
 };
 
-int main(int argc, char** argv) {
+int wmain(int argc, wchar_t** argv) {
     if (argc < 5) {
         std::cerr << "Usage: SKSEDictatorPack.exe <MO2_root> <profile> <game_data_dir> <output_cache_path>\n";
         return 1;
