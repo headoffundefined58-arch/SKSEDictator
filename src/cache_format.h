@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <cstring>
 
 // SKSEDictator derived-data cache for OAR / DAR animation hashing and directory enumeration.
 namespace SDCache {

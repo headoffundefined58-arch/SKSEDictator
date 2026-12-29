@@ -1,6 +1,7 @@
 // SKSEDictatorPack.exe - builds the derived-data cache for OAR/DAR animation hashing.
 // Usage: SKSEDictatorPack.exe <MO2_root> <profile> <game_data_dir> <output_cache_path>
 #include "cache_format.h"
+#include <windows.h>
 #define XXH_STATIC_LINKING_ONLY
 #include "../external/xxhash.h"
 
@@ -119,7 +120,10 @@ int main(int argc, char** argv) {
         if (!fs::is_directory(meshes, ec)) continue;
         for (fs::recursive_directory_iterator it(meshes, fs::directory_options::skip_permission_denied, ec), end;
              !ec && it != end; it.increment(ec)) {
-            std::string rel = toLowerUtf8(wideToUtf8(it->path().relative_to(meshes).wstring()));
+            std::wstring fullW = it->path().wstring();
+            std::wstring baseW = meshes.wstring();
+            std::string rel = toLowerUtf8(wideToUtf8(
+                fullW.size() > baseW.size() ? fullW.substr(baseW.size() + 1) : std::wstring()));
             std::string key = "meshes\\" + rel;
             std::string parent = rel;
             size_t slash = parent.rfind('\\');
@@ -154,7 +158,8 @@ int main(int argc, char** argv) {
         bf.entry.pathHash = SDCache::fnv1a64(key.data(), key.size());
         bf.entry.fileSize = data.size();
         bf.entry.mtime = winnerMtime[key];
-        std::memcpy(bf.digest, &data.size(), 8);
+        uint64_t origSize = data.size();
+        std::memcpy(bf.digest, &origSize, 8);
         std::memcpy(bf.digest + 8, &h.low64, 8);
         std::memcpy(bf.digest + 16, &h.high64, 8);
         files.push_back(bf);

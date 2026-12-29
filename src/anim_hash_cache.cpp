@@ -279,8 +279,8 @@ BOOL WINAPI hookFindNextFileW(HANDLE h, LPWIN32_FIND_DATAW out) {
         auto& cur = it->second;
         if (cur.idx + 1 >= cur.dir->childCount) { LeaveCriticalSection(&g_cursorCs); return FALSE; }
         ++cur.idx;
-        const auto* ch = reinterpret_cast<const SDCache::ChildEntry*>(g_base + g_hdr.dirTableOff)[cur.dir->firstChild + cur.idx];
-        BOOL ok = fillChildData(*ch, out) ? TRUE : FALSE;
+        const auto& ch = reinterpret_cast<const SDCache::ChildEntry*>(g_base + g_hdr.dirTableOff)[cur.dir->firstChild + cur.idx];
+        BOOL ok = fillChildData(ch, out) ? TRUE : FALSE;
         LeaveCriticalSection(&g_cursorCs);
         return ok;
     }
