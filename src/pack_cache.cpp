@@ -93,7 +93,12 @@ int wmain(int argc, wchar_t** argv) {
     fs::path modsDir = mo2 / "AE-mods";
     fs::path modlist = profileDir / "modlist.txt";
 
+    std::cerr << "STEP paths mo2=" << wideToUtf8(mo2.wstring())
+              << " profile=" << wideToUtf8(profileDir.wstring())
+              << " game=" << wideToUtf8(gameData.wstring())
+              << " out=" << wideToUtf8(outPath.wstring()) << "\n";
     uint64_t stamp = fileStamp(modlist);
+    std::cerr << "STEP stamp=" << stamp << "\n";
     std::ifstream ml(modlist, std::ios::binary);
     std::vector<std::string> lines;
     std::string line;
@@ -111,6 +116,7 @@ int wmain(int argc, wchar_t** argv) {
         if (fs::is_directory(p)) sources.push_back(p);
     }
     if (fs::is_directory(profileDir)) sources.push_back(profileDir); // MO2 overwrite (highest)
+    std::cerr << "STEP sources=" << sources.size() << "\n";
 
     std::map<std::string, fs::path> winnerFiles; // relKey -> full path (last wins)
     std::map<std::string, uint64_t> winnerMtime;
@@ -150,6 +156,7 @@ int wmain(int argc, wchar_t** argv) {
         }
     }
 
+    std::cerr << "STEP scan winnerFiles=" << winnerFiles.size() << " dirKeys=" << dirKeys.size() << "\n";
     // Build file table (only .hkx under OAR/DAR - those are what OAR's PrecacheAnimationHashes hashes).
     struct BuiltFile {
         SDCache::FileEntry entry;
@@ -173,6 +180,7 @@ int wmain(int argc, wchar_t** argv) {
         std::memcpy(bf.digest + 16, &h.high64, 8);
         files.push_back(bf);
     }
+    std::cerr << "STEP hashed=" << files.size() << "\n";
     std::sort(files.begin(), files.end(), [](const BuiltFile& a, const BuiltFile& b) {
         return a.entry.pathHash < b.entry.pathHash;
     });
