@@ -35,6 +35,15 @@ static std::string wideToUtf8(const std::wstring& w) {
     WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), &s[0], n, nullptr, nullptr);
     return s;
 }
+static std::wstring utf8ToWide(const std::string& s) {
+    if (s.empty()) return {};
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0);
+    if (n <= 0) return {};
+    std::wstring w((size_t)n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), &w[0], n);
+    return w;
+}
+static std::wstring utf8ToWideSuppress(const std::string& s) { return utf8ToWide(s); }
 static bool containsCI(const std::string& hay, const std::string& needle) {
     return toLowerUtf8(hay).find(toLowerUtf8(needle)) != std::string::npos;
 }
@@ -113,8 +122,14 @@ int wmain(int argc, wchar_t** argv) {
     sources.push_back(gameData);
     for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
         if (it->empty() || (*it)[0] != '+') continue;
-        fs::path p = modsDir / it->substr(1);
-        if (fs::is_directory(p)) sources.push_back(p);
+        try {
+            std::wstring modW = utf8ToWideSuppress(it->substr(1));
+            fs::path p = modsDir / modW;
+            std::error_code ec;
+            if (fs::is_directory(p, ec)) sources.push_back(p);
+        } catch (const std::exception& e) {
+            std::cerr << "SKIP mod: " << e.what() << "\n";
+        }
     }
     if (fs::is_directory(profileDir)) sources.push_back(profileDir); // MO2 overwrite (highest)
     std::cerr << "STEP sources=" << sources.size() << "\n";
