@@ -3,6 +3,7 @@
 #include "cache_format.h"
 #include <windows.h>
 #define XXH_STATIC_LINKING_ONLY
+#define XXH_IMPLEMENTATION
 #include "../external/xxhash.h"
 
 #include <algorithm>
