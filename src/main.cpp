@@ -4,6 +4,7 @@
 // enumerates and initializes plugin DLLs in the computed priority order.
 // No CommonLibSSE-NG / Address Library dependency; Win32-only, static CRT.
 
+#include "anim_hash_cache.h"
 #include <windows.h>
 #include <tlhelp32.h>
 
@@ -138,6 +139,7 @@ std::wstring g_pluginsDir;
 std::wstring g_dataDir;
 std::wstring g_iniPath;
 std::wstring g_logPath;
+std::wstring g_cachePath;
 CRITICAL_SECTION g_logCs;
 bool g_logCsReady = false;
 
@@ -175,6 +177,7 @@ void initPaths() {
     g_dataDir = g_pluginsDir + L"\\SKSEDictator";
     g_iniPath = g_pluginsDir + L"\\SKSEDictator.ini";
     g_logPath = g_dataDir + L"\\SKSEDictator.log";
+    g_cachePath = g_pluginsDir + L"\\SKSEDictator_AnimHash.bin";
     CreateDirectoryW(g_dataDir.c_str(), nullptr);
     InitializeCriticalSection(&g_logCs);
     g_logCsReady = true;
@@ -246,6 +249,8 @@ struct Config {
     bool prioritizeFrameworks = true;
     bool respectDependencies = true;
     bool autoRank = true;
+    bool animHashCache = true;
+    std::wstring modlistPath;
     int prefetchThreads = 4;
     int prefetchMaxMB = 48;
     std::unordered_map<std::wstring, int> tierOverride; // stem(lower) -> tier 0..4
@@ -296,6 +301,8 @@ Config loadConfig() {
     c.autoRank = getIniInt(g_iniPath, L"Rules", L"AutoRank", 1) != 0;
     c.prefetchThreads = std::clamp(getIniInt(g_iniPath, L"General", L"PrefetchThreads", 4), 1, 16);
     c.prefetchMaxMB = std::clamp(getIniInt(g_iniPath, L"General", L"PrefetchMaxMB", 48), 1, 256);
+    c.animHashCache = getIniInt(g_iniPath, L"Cache", L"AnimHashCache", 1) != 0;
+    c.modlistPath = getIniString(g_iniPath, L"Cache", L"ModlistPath");
 
     // Built-in whitelist (tier 0 = engine/perf, tier 1 = frameworks, tier 4 = deferred)
     const wchar_t* defaults[][2] = {
@@ -813,6 +820,7 @@ HMODULE WINAPI hookLoadLibraryA(LPCSTR name) {
     HMODULE h = g_origLoadLibraryA(name);
     double dt = qpcMs() - t0;
     recordLoad(wname, dt);
+    if (h && containsCI(wname, L"OpenAnimationReplacer.dll")) SDCacheRuntime::patchOarIat(h);
     return h;
 }
 HMODULE WINAPI hookLoadLibraryW(LPCWSTR name) {
@@ -824,7 +832,9 @@ HMODULE WINAPI hookLoadLibraryW(LPCWSTR name) {
     double t0 = qpcMs();
     HMODULE h = g_origLoadLibraryW(name);
     double dt = qpcMs() - t0;
-    recordLoad(name ? std::wstring(name) : std::wstring(), dt);
+    std::wstring wname = name ? std::wstring(name) : std::wstring();
+    recordLoad(wname, dt);
+    if (h && containsCI(wname, L"OpenAnimationReplacer.dll")) SDCacheRuntime::patchOarIat(h);
     return h;
 }
 HMODULE WINAPI hookLoadLibraryExA(LPCSTR name, HANDLE file, DWORD flags) {
@@ -1032,6 +1042,7 @@ void installHooks() {
             if (!readFileBytes(me.szExePath, bytes, 16u * 1024u * 1024u)) continue;
             patchModuleIAT(me.hModule, bytes, hooks);
             logLine(L"patched IAT: " + std::wstring(me.szModule));
+            if (name == L"openanimationreplacer.dll") SDCacheRuntime::patchOarIat(me.hModule);
         } while (Module32NextW(snap, &me));
     }
     CloseHandle(snap);
@@ -1066,7 +1077,9 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
         initPaths();
         InitializeCriticalSection(&g_stateCs);
         g_cfg = loadConfig();
+        SDCacheRuntime::init(g_cachePath, g_cfg.modlistPath, g_cfg.enabled && g_cfg.animHashCache);
         logLine(L"SKSE dictator attached (enabled=" + std::to_wstring(g_cfg.enabled) + L")");
+        logLine(SDCacheRuntime::statusLine());
         if (g_cfg.enabled) installHooks();
     } else if (reason == DLL_PROCESS_DETACH) {
         if (g_cfg.telemetry) finalizeTelemetry();

@@ -31,10 +31,15 @@ jobs:
           if ($wide -notmatch "SKSE dictator attached") { throw "main logic missing" }
           if ($text -match "spdlog\.dll|fmt\.dll|CommonLibSSE") { throw "unexpected dependency" }
           Write-Host "Verified SKSEDictator.dll size=$($bytes.Length)"
+          $exe = "build/bin/Release/SKSEDictatorPack.exe"
+          if (-not (Test-Path $exe)) { throw "missing $exe" }
+          Write-Host "Verified SKSEDictatorPack.exe size=$((Get-Item $exe).Length)"
 
       - name: Publish to Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: dictator-latest
           name: SKSEDictator CI
-          files: build/bin/Release/SKSEDictator.dll
+          files: |
+            build/bin/Release/SKSEDictator.dll
+            build/bin/Release/SKSEDictatorPack.exe
